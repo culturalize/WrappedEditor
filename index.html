@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WrappedEditor — Spotify Wrapped 2026 Card Editor</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Editor Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <img src="assets/logo.svg" alt="WrappedEditor logo" class="brand-logo">
+          <div>
+            <h1>WrappedEditor</h1>
+            <span>Custom Wrapped Card Studio</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-body">
+        <!-- Format -->
+        <div class="section-block">
+          <div class="section-title">Card Format</div>
+          <div class="segmented" role="tablist">
+            <button type="button" id="fmt-story" class="active" data-format="story">Story (1080×1920)</button>
+            <button type="button" id="fmt-square" data-format="square">Square (1080×1080)</button>
+          </div>
+        </div>
+
+        <!-- Cover Image -->
+        <div class="section-block">
+          <div class="section-title">
+            <span>Cover Image</span>
+            <button type="button" id="btn-reset-cover" class="btn-ghost" style="padding:3px 8px;font-size:11px;">Original</button>
+          </div>
+          <div id="dropzone" class="dropzone" tabindex="0">
+            <p>Drop an image or click to upload</p>
+            <small>JPG, PNG, or WebP — auto-cropped to square</small>
+            <input type="file" id="cover-file" accept="image/*" hidden>
+          </div>
+          <div class="slider-grid">
+            <div class="slider-row full">
+              <label><span>Zoom</span><span id="val-zoom">100%</span></label>
+              <input type="range" id="in-zoom" min="100" max="250" value="100">
+            </div>
+            <div class="slider-row">
+              <label><span>Pan X</span><span id="val-posx">50%</span></label>
+              <input type="range" id="in-posx" min="0" max="100" value="50">
+            </div>
+            <div class="slider-row">
+              <label><span>Pan Y</span><span id="val-posy">50%</span></label>
+              <input type="range" id="in-posy" min="0" max="100" value="50">
+            </div>
+          </div>
+        </div>
+
+        <!-- Top Artists -->
+        <div class="section-block">
+          <div class="section-title">Top Artists</div>
+          <div class="field-list" id="artists-inputs"></div>
+        </div>
+
+        <!-- Top Songs -->
+        <div class="section-block">
+          <div class="section-title">Top Songs</div>
+          <div class="field-list" id="songs-inputs"></div>
+        </div>
+
+        <!-- Stats (Story) -->
+        <div class="section-block" id="stats-section">
+          <div class="section-title">Stats &amp; Footer (Story)</div>
+          <div class="two-col-fields">
+            <label class="field-label">
+              Minutes Listened
+              <input type="text" id="in-minutes" value="16,472">
+            </label>
+            <label class="field-label">
+              Top Genre
+              <input type="text" id="in-genre" value="Pop Rap">
+            </label>
+          </div>
+          <label class="field-label">
+            Footer URL
+            <input type="text" id="in-footer" value="SPOTIFY.COM/WRAPPED">
+          </label>
+        </div>
+
+        <!-- Colours -->
+        <div class="section-block">
+          <div class="section-title">Colours &amp; Background</div>
+          <div class="color-controls">
+            <button type="button" class="swatch active" data-color="#FCA19E" style="background:#FCA19E" title="Original Salmon (#FCA19E)"></button>
+            <button type="button" class="swatch" data-color="#1ED760" style="background:#1ED760" title="Spotify Green"></button>
+            <button type="button" class="swatch" data-color="#FFFFFF" style="background:#FFFFFF" title="Pure White"></button>
+            <button type="button" class="swatch" data-color="#F7FF58" style="background:#F7FF58" title="Wrapped Yellow"></button>
+            <button type="button" class="swatch" data-color="#C9A8FF" style="background:#C9A8FF" title="Lilac"></button>
+            <div class="color-picker-wrap">
+              <input type="color" id="in-color" value="#FCA19E" aria-label="Text colour">
+              <code id="val-color">#FCA19E</code>
+            </div>
+          </div>
+          <div class="slider-grid">
+            <div class="slider-row">
+              <label><span>Swirl Hue</span><span id="val-hue">0°</span></label>
+              <input type="range" id="in-hue" min="0" max="360" value="0">
+            </div>
+            <div class="slider-row">
+              <label><span>Swirl Sat</span><span id="val-sat">100%</span></label>
+              <input type="range" id="in-sat" min="0" max="200" value="100">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button type="button" id="btn-export" class="btn-primary">Download PNG (1080×1920)</button>
+        <div class="btn-row">
+          <button type="button" id="btn-save-json" class="btn-ghost">Export JSON</button>
+          <button type="button" id="btn-load-json" class="btn-ghost">Import JSON</button>
+          <button type="button" id="btn-reset-all" class="btn-ghost">Reset All</button>
+        </div>
+        <input type="file" id="json-file" accept="application/json" hidden>
+      </div>
+    </aside>
+
+    <!-- Right Live Preview Pane -->
+    <main class="preview-pane" id="preview-pane">
+      <div class="preview-toolbar">
+        <div class="hint-pill">Tip: Click any text directly on the card to edit inline</div>
+        <div class="compare-controls">
+          <label>
+            <input type="checkbox" id="chk-compare">
+            <span>Compare Original</span>
+          </label>
+          <input type="range" id="in-compare-opacity" min="0" max="100" value="50" title="Original overlay opacity">
+        </div>
+      </div>
+
+      <div class="stage-outer" id="stage-outer">
+        <div class="stage-scaler" id="stage-scaler">
+          <div class="wrapped-card" id="wrapped-card">
+            <img class="card-plate" id="card-plate" src="assets/plate_story.png" alt="">
+
+            <!-- Cover photo -->
+            <div class="card-cover-frame">
+              <img class="card-cover-img" id="card-cover-img" src="assets/default_cover.jpg" alt="Cover">
+            </div>
+
+            <!-- Square top-right Spotify Logo -->
+            <svg class="card-square-logo" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.503 17.308a.748.748 0 0 1-1.029.248c-2.818-1.722-6.365-2.111-10.542-1.157a.749.749 0 1 1-.334-1.46c4.571-1.044 8.493-.595 11.657 1.339.354.216.465.676.248 1.03zm1.469-3.268a.936.936 0 0 1-1.287.308c-3.225-1.982-8.142-2.557-11.958-1.399a.937.937 0 0 1-1.168-.624.937.937 0 0 1 .624-1.168c4.358-1.322 9.776-.682 13.48 1.595a.936.936 0 0 1 .309 1.288zm.126-3.403C15.229 8.339 8.85 8.128 5.158 9.248a1.124 1.124 0 1 1-.652-2.152c4.238-1.286 11.282-1.038 15.736 1.606a1.124 1.124 0 0 1-1.144 1.935z"/>
+            </svg>
+
+            <!-- Top Artists -->
+            <section class="card-col card-col-artists">
+              <h2 class="card-heading" id="el-heading-artists" contenteditable="true" spellcheck="false">Top Artists</h2>
+              <ol class="card-list" id="el-artists-list"></ol>
+            </section>
+
+            <!-- Top Songs -->
+            <section class="card-col card-col-songs">
+              <h2 class="card-heading" id="el-heading-songs" contenteditable="true" spellcheck="false">Top Songs</h2>
+              <ol class="card-list" id="el-songs-list"></ol>
+            </section>
+
+            <!-- Minutes Listened -->
+            <section class="card-stat card-stat-minutes">
+              <h2 class="card-heading" id="el-heading-minutes" contenteditable="true" spellcheck="false">Minutes Listened</h2>
+              <div class="card-stat-value" id="el-minutes" contenteditable="true" spellcheck="false">16,472</div>
+            </section>
+
+            <!-- Top Genre -->
+            <section class="card-stat card-stat-genre">
+              <h2 class="card-heading" id="el-heading-genre" contenteditable="true" spellcheck="false">Top Genre</h2>
+              <div class="card-stat-value" id="el-genre" contenteditable="true" spellcheck="false">Pop Rap</div>
+            </section>
+
+            <!-- Footer -->
+            <svg class="card-footer-logo" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.503 17.308a.748.748 0 0 1-1.029.248c-2.818-1.722-6.365-2.111-10.542-1.157a.749.749 0 1 1-.334-1.46c4.571-1.044 8.493-.595 11.657 1.339.354.216.465.676.248 1.03zm1.469-3.268a.936.936 0 0 1-1.287.308c-3.225-1.982-8.142-2.557-11.958-1.399a.937.937 0 0 1-1.168-.624.937.937 0 0 1 .624-1.168c4.358-1.322 9.776-.682 13.48 1.595a.936.936 0 0 1 .309 1.288zm.126-3.403C15.229 8.339 8.85 8.128 5.158 9.248a1.124 1.124 0 1 1-.652-2.152c4.238-1.286 11.282-1.038 15.736 1.606a1.124 1.124 0 0 1-1.144 1.935z"/>
+            </svg>
+            <div class="card-footer-url" id="el-footer-url" contenteditable="true" spellcheck="false">SPOTIFY.COM/WRAPPED</div>
+          </div>
+
+          <!-- Compare Overlay (outside #wrapped-card so never exported) -->
+          <img class="compare-overlay" id="compare-overlay" src="source/card_story.jpg" alt="">
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="vendor/html-to-image.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

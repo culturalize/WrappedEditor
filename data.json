@@ -1,0 +1,32 @@
+{
+  "format": "story",
+  "textColor": "#FCA19E",
+  "hueShift": 0,
+  "saturation": 100,
+  "coverZoom": 100,
+  "coverPosX": 50,
+  "coverPosY": 50,
+  "headings": {
+    "artists": "Top Artists",
+    "songs": "Top Songs",
+    "minutes": "Minutes Listened",
+    "genre": "Top Genre"
+  },
+  "artists": [
+    "Travis Scott",
+    "Crystal Castles",
+    "Aphex Twin",
+    "Huncho Jack",
+    "Daft Punk"
+  ],
+  "songs": [
+    "ASTROTHUNDER",
+    "Cookie Jar",
+    "Do Ya Like X Resonance",
+    "One More Time",
+    "Crimewave"
+  ],
+  "minutes": "16,472",
+  "genre": "Pop Rap",
+  "footerUrl": "SPOTIFY.COM/WRAPPED"
+}

@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+source/page.html
+.DS_Store
+Thumbs.db
