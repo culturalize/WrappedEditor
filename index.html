@@ -110,9 +110,37 @@
           </label>
         </div>
 
-        <!-- Typography & Colours -->
+        <!-- Background & Colours -->
         <div class="section-block">
-          <div class="section-title">Typography &amp; Colours</div>
+          <div class="section-title">
+            <span>Background &amp; Colours</span>
+            <label class="toggle-pill" title="Automatically match background and text colour to the album cover">
+              <input type="checkbox" id="chk-automatch" checked>
+              <span>Match Cover</span>
+            </label>
+          </div>
+          <div class="bg-grid" id="bg-grid" role="radiogroup" aria-label="Background style">
+            <button type="button" class="bg-chip active" data-bg="classic">
+              <img src="assets/backgrounds/classic_thumb.jpg" alt="Classic">
+              <span>Classic</span>
+            </button>
+            <button type="button" class="bg-chip" data-bg="reverb">
+              <img src="assets/backgrounds/reverb_thumb.jpg" alt="Reverb">
+              <span>Reverb</span>
+            </button>
+            <button type="button" class="bg-chip" data-bg="beat">
+              <img src="assets/backgrounds/beat_thumb.jpg" alt="Beat">
+              <span>Beat</span>
+            </button>
+            <button type="button" class="bg-chip" data-bg="bass">
+              <img src="assets/backgrounds/bass_thumb.jpg" alt="Bass">
+              <span>Bass</span>
+            </button>
+            <button type="button" class="bg-chip" data-bg="echo">
+              <img src="assets/backgrounds/echo_thumb.jpg" alt="Echo">
+              <span>Echo</span>
+            </button>
+          </div>
           <div class="slider-grid">
             <div class="slider-row full">
               <label><span>Text Size</span><span id="val-textsize">100%</span></label>
@@ -163,6 +191,7 @@
         <div class="stage-scaler" id="stage-scaler">
           <div class="wrapped-card" id="wrapped-card">
             <img class="card-plate" id="card-plate" src="assets/plate_story.png" alt="">
+            <div class="card-cover-tint" id="card-cover-tint"></div>
 
             <!-- Cover photo -->
             <div class="card-cover-frame">

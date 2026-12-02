@@ -2,8 +2,39 @@
   const STORAGE_KEY = 'wrapped_editor_state_v2';
   const PRESETS_KEY = 'wrapped_editor_presets_v1';
 
+  const BACKGROUNDS = {
+    classic: {
+      story: 'assets/plate_story.png',
+      square: 'assets/plate_square.png',
+      baseHue: 140,
+    },
+    reverb: {
+      story: 'assets/backgrounds/reverb_story.jpg',
+      square: 'assets/backgrounds/reverb_square.jpg',
+      baseHue: 15,
+    },
+    beat: {
+      story: 'assets/backgrounds/beat_story.jpg',
+      square: 'assets/backgrounds/beat_square.jpg',
+      baseHue: 195,
+    },
+    bass: {
+      story: 'assets/backgrounds/bass_story.jpg',
+      square: 'assets/backgrounds/bass_square.jpg',
+      baseHue: 255,
+    },
+    echo: {
+      story: 'assets/backgrounds/echo_story.jpg',
+      square: 'assets/backgrounds/echo_square.jpg',
+      baseHue: 145,
+    },
+  };
+
   const DEFAULT_STATE = {
     format: 'story',
+    background: 'classic',
+    autoMatchCover: true,
+    coverTint: '#FCA19E',
     textColor: '#FCA19E',
     textSize: 100,
     hueShift: 0,
@@ -40,14 +71,16 @@
   const BUILTIN_PRESETS = {
     'builtin:original': {
       name: 'Original 2026',
-      data: structuredClone(DEFAULT_STATE),
+      data: { ...structuredClone(DEFAULT_STATE), autoMatchCover: false },
     },
     'builtin:midnight-rnb': {
-      name: 'Midnight R&B',
+      name: 'Midnight R&B (Bass)',
       data: {
         ...structuredClone(DEFAULT_STATE),
+        background: 'bass',
+        autoMatchCover: false,
         textColor: '#C9A8FF',
-        hueShift: 225,
+        hueShift: 0,
         saturation: 115,
         artists: ['Frank Ocean', 'SZA', 'The Weeknd', 'Brent Faiyaz', 'Daniel Caesar'],
         songs: ['Nights', 'Snooze', 'After Hours', 'Gravity', 'Best Part'],
@@ -56,12 +89,14 @@
       },
     },
     'builtin:neon-hyper': {
-      name: 'Neon Electronic',
+      name: 'Neon Electronic (Reverb)',
       data: {
         ...structuredClone(DEFAULT_STATE),
+        background: 'reverb',
+        autoMatchCover: false,
         textColor: '#1ED760',
-        hueShift: 95,
-        saturation: 145,
+        hueShift: 80,
+        saturation: 135,
         artists: ['Fred again..', 'Charli xcx', 'Disclosure', 'Jamie xx', 'Bicep'],
         songs: ['Delilah', '360', 'Latch', 'Loud Places', 'Glue'],
         minutes: '58,240',
@@ -69,11 +104,13 @@
       },
     },
     'builtin:indie-gold': {
-      name: 'Indie Gold',
+      name: 'Indie Gold (Echo)',
       data: {
         ...structuredClone(DEFAULT_STATE),
+        background: 'echo',
+        autoMatchCover: false,
         textColor: '#F7FF58',
-        hueShift: 315,
+        hueShift: 290,
         saturation: 110,
         artists: ['Tame Impala', 'Arctic Monkeys', 'Mac DeMarco', 'Men I Trust', 'Beach House'],
         songs: ['Let It Happen', '505', 'Chamber Of Reflection', 'Show Me How', 'Space Song'],
@@ -316,10 +353,117 @@
     stageScaler.style.transform = `scale(${scale})`;
   }
 
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0, s = 0;
+    const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+        case g: h = ((b - r) / d + 2) / 6; break;
+        case b: h = ((r - g) / d + 4) / 6; break;
+      }
+    }
+    return [h * 360, s * 100, l * 100];
+  }
+
+  function hslToHex(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    s /= 100; l /= 100;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) [r, g, b] = [c, x, 0];
+    else if (h < 120) [r, g, b] = [x, c, 0];
+    else if (h < 180) [r, g, b] = [0, c, x];
+    else if (h < 240) [r, g, b] = [0, x, c];
+    else if (h < 300) [r, g, b] = [x, 0, c];
+    else [r, g, b] = [c, 0, x];
+    const toHex = (v) => Math.round((v + m) * 255).toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+  }
+
+  function extractCoverPalette(imgEl) {
+    const canvas = document.createElement('canvas');
+    const size = 64;
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(imgEl, 0, 0, size, size);
+    const { data } = ctx.getImageData(0, 0, size, size);
+
+    // Build weighted hue histogram (36 bins of 10deg) favoring vibrant mid-tones
+    const bins = new Float32Array(36);
+    const satSum = new Float32Array(36);
+    let totalWeight = 0;
+
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 128) continue;
+      const [h, s, l] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
+      if (l < 12 || l > 92) continue;
+      const lumWeight = 1 - Math.abs(l - 52) / 52;
+      const w = Math.pow(s / 100, 1.5) * Math.max(0.1, lumWeight);
+      if (w < 0.02) continue;
+      const bIdx = Math.floor(h / 10) % 36;
+      bins[bIdx] += w;
+      satSum[bIdx] += s * w;
+      totalWeight += w;
+    }
+
+    if (totalWeight < 1) {
+      // Monochrome/greyscale cover: crisp silver-white text
+      return { hue: 0, sat: 0, textHex: '#EFEFEF', tintHex: '#888888', mono: true };
+    }
+
+    let bestBin = 0;
+    for (let i = 1; i < 36; i++) {
+      if (bins[i] > bins[bestBin]) bestBin = i;
+    }
+    const domHue = bestBin * 10 + 5;
+    const avgSat = satSum[bestBin] / Math.max(0.001, bins[bestBin]);
+
+    // Legible, vivid Spotify-Wrapped-style accent colour on dark #1F1F1F
+    const textSat = Math.min(94, Math.max(70, avgSat * 1.15));
+    const textLight = domHue > 42 && domHue < 185 ? 74 : 80;
+    const textHex = hslToHex(domHue, textSat, textLight);
+    const tintHex = hslToHex(domHue, Math.min(95, Math.max(65, avgSat)), 54);
+    return { hue: domHue, sat: avgSat, textHex, tintHex, mono: false };
+  }
+
+  function syncColorsFromCover(notify = false) {
+    if (!state.autoMatchCover) return;
+    if (!coverImg.complete || !coverImg.naturalWidth) return;
+    try {
+      const pal = extractCoverPalette(coverImg);
+      const bgInfo = BACKGROUNDS[state.background] || BACKGROUNDS.classic;
+      state.textColor = pal.textHex;
+      state.coverTint = pal.tintHex;
+      if (pal.mono) {
+        state.hueShift = 0;
+        state.saturation = 15;
+      } else {
+        state.hueShift = Math.round(((pal.hue - bgInfo.baseHue) % 360 + 360) % 360);
+        state.saturation = 110;
+      }
+      saveState();
+      applyStateToUI();
+      if (notify) showToast(`Matched colours to cover (${pal.textHex})`);
+    } catch {
+      // Cross-origin fallback: ignore silently
+    }
+  }
+
   function applyStateToUI() {
     const isSquare = state.format === 'square';
+    const bgKey = BACKGROUNDS[state.background] ? state.background : 'classic';
+    const bgInfo = BACKGROUNDS[bgKey];
+
     card.classList.toggle('square', isSquare);
-    plate.src = isSquare ? 'assets/plate_square.png' : 'assets/plate_story.png';
+    plate.src = isSquare ? bgInfo.square : bgInfo.story;
 
     $('fmt-story').classList.toggle('active', !isSquare);
     $('fmt-square').classList.toggle('active', isSquare);
@@ -328,12 +472,20 @@
       ? 'Download PNG (1080×1080)'
       : 'Download PNG (1080×1920)';
 
+    // Background picker & Auto-Match toggle
+    $('chk-automatch').checked = Boolean(state.autoMatchCover);
+    document.querySelectorAll('.bg-chip').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.bg === bgKey);
+    });
+
     // Typography & Colours
     const textSize = Number(state.textSize) || 100;
     document.documentElement.style.setProperty('--text-scale', String(textSize / 100));
     document.documentElement.style.setProperty('--card-text', state.textColor);
     document.documentElement.style.setProperty('--swirl-hue', `${state.hueShift}deg`);
     document.documentElement.style.setProperty('--swirl-sat', `${state.saturation}%`);
+    document.documentElement.style.setProperty('--cover-tint', state.coverTint || state.textColor);
+    document.documentElement.style.setProperty('--cover-tint-opacity', state.autoMatchCover ? '0.46' : '0');
 
     $('in-textsize').value = textSize;
     $('val-textsize').textContent = `${textSize}%`;
@@ -535,8 +687,12 @@
         state.coverPosX = 50;
         state.coverPosY = 50;
         saveState();
+        coverImg.onload = () => {
+          if (state.autoMatchCover) syncColorsFromCover(true);
+          else showToast('Cover image updated');
+          coverImg.onload = null;
+        };
         applyStateToUI();
-        showToast('Cover image updated');
       };
       reader.readAsDataURL(file);
     };
@@ -561,8 +717,37 @@
       state.coverPosX = 50;
       state.coverPosY = 50;
       saveState();
+      coverImg.onload = () => {
+        if (state.autoMatchCover) syncColorsFromCover(false);
+        coverImg.onload = null;
+      };
       applyStateToUI();
       showToast('Restored original cover');
+    });
+
+    // Background style picker
+    document.querySelectorAll('.bg-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.background = btn.dataset.bg;
+        if (state.autoMatchCover) {
+          syncColorsFromCover(false);
+        } else {
+          saveState();
+          applyStateToUI();
+        }
+      });
+    });
+
+    // Auto-Match Cover toggle
+    $('chk-automatch').addEventListener('change', (e) => {
+      state.autoMatchCover = e.target.checked;
+      if (state.autoMatchCover) {
+        syncColorsFromCover(true);
+      } else {
+        document.documentElement.style.setProperty('--cover-tint-opacity', '0');
+        saveState();
+        showToast('Manual colour mode');
+      }
     });
 
     // Cover sliders
@@ -593,8 +778,11 @@
       saveState();
     });
 
-    // Colours
+    // Colours (manual change disables autoMatchCover so user overrides stick)
     const setTextColor = (hex) => {
+      state.autoMatchCover = false;
+      $('chk-automatch').checked = false;
+      document.documentElement.style.setProperty('--cover-tint-opacity', '0');
       state.textColor = hex;
       document.documentElement.style.setProperty('--card-text', hex);
       $('in-color').value = hex;
@@ -611,6 +799,9 @@
     $('in-color').addEventListener('input', (e) => setTextColor(e.target.value));
 
     $('in-hue').addEventListener('input', (e) => {
+      state.autoMatchCover = false;
+      $('chk-automatch').checked = false;
+      document.documentElement.style.setProperty('--cover-tint-opacity', '0');
       state.hueShift = Number(e.target.value);
       $('val-hue').textContent = `${state.hueShift}°`;
       document.documentElement.style.setProperty('--swirl-hue', `${state.hueShift}deg`);
