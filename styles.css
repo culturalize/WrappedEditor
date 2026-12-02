@@ -42,6 +42,7 @@
   --card-text: #FCA19E;
   --swirl-hue: 0deg;
   --swirl-sat: 100%;
+  --text-scale: 1;
   --stage-scale: 0.4;
 }
 
@@ -381,6 +382,10 @@ input[type="text"]:focus {
   gap: 6px;
 }
 
+.btn-row.two-up {
+  grid-template-columns: 1fr 1fr;
+}
+
 .btn-ghost {
   background: #222;
   color: var(--text-ui);
@@ -396,6 +401,130 @@ input[type="text"]:focus {
 
 .btn-ghost:hover {
   background: #2d2d2d;
+}
+
+.btn-mini {
+  background: #222;
+  color: var(--text-ui);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.btn-mini:hover {
+  background: #2d2d2d;
+  border-color: #444;
+}
+
+.btn-icon {
+  padding: 7px 10px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+/* Presets controls */
+.preset-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.preset-row select {
+  flex: 1;
+  min-width: 0;
+  background: #111;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: #fff;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+
+.preset-row select:focus {
+  border-color: var(--accent);
+}
+
+.preset-save-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+
+/* Modal */
+.modal {
+  padding: 0;
+  border: 1px solid #353535;
+  border-radius: 14px;
+  background: #181818;
+  color: var(--text-ui);
+  width: min(480px, calc(100vw - 32px));
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75);
+}
+
+.modal::backdrop {
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.modal-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-family: 'SpotifyMixUITitle', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.modal-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.modal-card textarea {
+  width: 100%;
+  background: #101010;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: #fff;
+  padding: 10px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  resize: vertical;
+  outline: none;
+}
+
+.modal-card textarea:focus {
+  border-color: var(--accent);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 /* Preview Area */
@@ -417,7 +546,7 @@ input[type="text"]:focus {
   right: 20px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 12px;
   z-index: 10;
   pointer-events: none;
@@ -431,35 +560,10 @@ input[type="text"]:focus {
   background: rgba(24, 24, 24, 0.88);
   border: 1px solid var(--border);
   border-radius: 999px;
-  padding: 6px 12px;
+  padding: 6px 14px;
   font-size: 12px;
   color: var(--text-muted);
   backdrop-filter: blur(8px);
-}
-
-.compare-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: rgba(24, 24, 24, 0.88);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 12px;
-  color: var(--text-ui);
-  backdrop-filter: blur(8px);
-}
-
-.compare-controls label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-
-.compare-controls input[type="range"] {
-  width: 80px;
-  accent-color: var(--accent);
 }
 
 .stage-outer {
@@ -572,11 +676,11 @@ input[type="text"]:focus {
 }
 
 .card-heading {
-  margin: 0 0 28px 0;
+  margin: 0 0 26px 0;
   font-family: 'SpotifyMixUI', sans-serif;
   font-weight: 400;
-  font-size: 32.5px;
-  line-height: 36px;
+  font-size: calc(30.5px * var(--text-scale));
+  line-height: calc(35px * var(--text-scale));
   letter-spacing: 0;
   white-space: nowrap;
 }
@@ -593,16 +697,16 @@ input[type="text"]:focus {
 .card-list li {
   display: flex;
   align-items: baseline;
-  height: 56.2px;
+  height: calc(55px * var(--text-scale));
   font-family: 'SpotifyMixUI', sans-serif;
   font-weight: 700;
-  font-size: 42.5px;
-  line-height: 56.2px;
-  letter-spacing: 0;
+  font-size: calc(39.5px * var(--text-scale));
+  line-height: calc(55px * var(--text-scale));
+  letter-spacing: -0.01em;
 }
 
 .card-list .rank {
-  flex: 0 0 40px;
+  flex: 0 0 calc(37px * var(--text-scale));
   display: inline-block;
 }
 
@@ -631,15 +735,15 @@ input[type="text"]:focus {
 }
 
 .card-stat .card-heading {
-  margin-bottom: 24px;
+  margin-bottom: 22px;
 }
 
 .card-stat-value {
   font-family: 'SpotifyMixUITitle', sans-serif;
   font-weight: 800;
-  font-size: 80px;
-  line-height: 84px;
-  letter-spacing: -0.005em;
+  font-size: calc(74px * var(--text-scale));
+  line-height: calc(80px * var(--text-scale));
+  letter-spacing: -0.015em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -658,12 +762,12 @@ input[type="text"]:focus {
 .card-footer-url {
   position: absolute;
   right: 66px;
-  top: 1808px;
+  top: 1810px;
   font-family: 'SpotifyMixUITitle', sans-serif;
   font-weight: 700;
-  font-size: 53.5px;
-  line-height: 58px;
-  letter-spacing: -0.005em;
+  font-size: calc(50px * var(--text-scale));
+  line-height: calc(56px * var(--text-scale));
+  letter-spacing: -0.01em;
   text-align: right;
   white-space: nowrap;
 }
@@ -695,21 +799,21 @@ input[type="text"]:focus {
 }
 
 .wrapped-card.square .card-heading {
-  font-size: 48px;
-  line-height: 52px;
-  margin-bottom: 30px;
+  font-size: calc(44px * var(--text-scale));
+  line-height: calc(48px * var(--text-scale));
+  margin-bottom: 28px;
   letter-spacing: 0;
 }
 
 .wrapped-card.square .card-list li {
-  height: 66.2px;
-  font-size: 50.5px;
-  line-height: 66.2px;
-  letter-spacing: 0;
+  height: calc(64px * var(--text-scale));
+  font-size: calc(46.5px * var(--text-scale));
+  line-height: calc(64px * var(--text-scale));
+  letter-spacing: -0.01em;
 }
 
 .wrapped-card.square .card-list .rank {
-  flex: 0 0 48px;
+  flex: 0 0 calc(44px * var(--text-scale));
 }
 
 .wrapped-card.square .card-stat,
@@ -720,19 +824,6 @@ input[type="text"]:focus {
 
 .wrapped-card.square .card-square-logo {
   display: block;
-}
-
-/* Reference comparison overlay (editor only, excluded from export) */
-.compare-overlay {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.12s;
-  z-index: 20;
 }
 
 .toast {

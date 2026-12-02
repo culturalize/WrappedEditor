@@ -1,9 +1,11 @@
 (() => {
-  const STORAGE_KEY = 'wrapped_editor_state_v1';
+  const STORAGE_KEY = 'wrapped_editor_state_v2';
+  const PRESETS_KEY = 'wrapped_editor_presets_v1';
 
   const DEFAULT_STATE = {
     format: 'story',
     textColor: '#FCA19E',
+    textSize: 100,
     hueShift: 0,
     saturation: 100,
     coverSrc: 'assets/default_cover.jpg',
@@ -35,47 +37,205 @@
     footerUrl: 'SPOTIFY.COM/WRAPPED',
   };
 
+  const BUILTIN_PRESETS = {
+    'builtin:original': {
+      name: 'Original 2026',
+      data: structuredClone(DEFAULT_STATE),
+    },
+    'builtin:midnight-rnb': {
+      name: 'Midnight R&B',
+      data: {
+        ...structuredClone(DEFAULT_STATE),
+        textColor: '#C9A8FF',
+        hueShift: 225,
+        saturation: 115,
+        artists: ['Frank Ocean', 'SZA', 'The Weeknd', 'Brent Faiyaz', 'Daniel Caesar'],
+        songs: ['Nights', 'Snooze', 'After Hours', 'Gravity', 'Best Part'],
+        minutes: '42,810',
+        genre: 'Alt R&B',
+      },
+    },
+    'builtin:neon-hyper': {
+      name: 'Neon Electronic',
+      data: {
+        ...structuredClone(DEFAULT_STATE),
+        textColor: '#1ED760',
+        hueShift: 95,
+        saturation: 145,
+        artists: ['Fred again..', 'Charli xcx', 'Disclosure', 'Jamie xx', 'Bicep'],
+        songs: ['Delilah', '360', 'Latch', 'Loud Places', 'Glue'],
+        minutes: '58,240',
+        genre: 'UK Electronic',
+      },
+    },
+    'builtin:indie-gold': {
+      name: 'Indie Gold',
+      data: {
+        ...structuredClone(DEFAULT_STATE),
+        textColor: '#F7FF58',
+        hueShift: 315,
+        saturation: 110,
+        artists: ['Tame Impala', 'Arctic Monkeys', 'Mac DeMarco', 'Men I Trust', 'Beach House'],
+        songs: ['Let It Happen', '505', 'Chamber Of Reflection', 'Show Me How', 'Space Song'],
+        minutes: '31,904',
+        genre: 'Indie Psych',
+      },
+    },
+  };
+
   let state = structuredClone(DEFAULT_STATE);
+  let customPresets = {};
+  let activePresetId = 'builtin:original';
 
   // DOM refs
   const $ = (id) => document.getElementById(id);
   const card = $('wrapped-card');
   const plate = $('card-plate');
   const coverImg = $('card-cover-img');
-  const compareOverlay = $('compare-overlay');
   const previewPane = $('preview-pane');
   const stageOuter = $('stage-outer');
   const stageScaler = $('stage-scaler');
   const toastEl = $('toast');
+  const presetSelect = $('preset-select');
+  const deletePresetBtn = $('btn-delete-preset');
+  const presetModal = $('preset-modal');
 
   let toastTimer = null;
   function showToast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+  }
+
+  function mergeWithDefaults(obj) {
+    return {
+      ...structuredClone(DEFAULT_STATE),
+      ...obj,
+      headings: { ...DEFAULT_STATE.headings, ...(obj?.headings || {}) },
+      artists: Array.isArray(obj?.artists) && obj.artists.length === 5
+        ? obj.artists.map(String)
+        : [...DEFAULT_STATE.artists],
+      songs: Array.isArray(obj?.songs) && obj.songs.length === 5
+        ? obj.songs.map(String)
+        : [...DEFAULT_STATE.songs],
+    };
+  }
+
+  // Base64URL helpers for compact share links & preset codes
+  function encodePresetCode(obj) {
+    const shareable = { ...obj };
+    // Keep share URLs compact by excluding huge base64 data URLs
+    if (typeof shareable.coverSrc === 'string' && shareable.coverSrc.startsWith('data:')) {
+      shareable.coverSrc = DEFAULT_STATE.coverSrc;
+    }
+    const json = JSON.stringify(shareable);
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    return 'WE1_' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function decodePresetInput(rawInput) {
+    const trimmed = rawInput.trim();
+    if (!trimmed) throw new Error('Empty input');
+
+    // 1. Full share URL containing #preset=...
+    const hashMatch = trimmed.match(/#preset=([A-Za-z0-9_\-]+)/);
+    const token = hashMatch ? hashMatch[1] : trimmed;
+
+    // 2. Compact WE1_ base64url preset code
+    if (token.startsWith('WE1_')) {
+      const b64 = token.slice(4).replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+      const bin = atob(b64 + pad);
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      const json = new TextDecoder().decode(bytes);
+      return mergeWithDefaults(JSON.parse(json));
+    }
+
+    // 3. Raw JSON object
+    return mergeWithDefaults(JSON.parse(trimmed));
   }
 
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // If cover data URL is huge, save state without custom coverSrc
       const lite = { ...state, coverSrc: DEFAULT_STATE.coverSrc };
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(lite)); } catch {}
     }
   }
 
-  function loadState() {
+  function loadCustomPresets() {
+    try {
+      const raw = localStorage.getItem(PRESETS_KEY);
+      if (raw) customPresets = JSON.parse(raw) || {};
+    } catch {
+      customPresets = {};
+    }
+  }
+
+  function saveCustomPresets() {
+    try {
+      localStorage.setItem(PRESETS_KEY, JSON.stringify(customPresets));
+    } catch {
+      showToast('Storage full — delete an old preset');
+    }
+  }
+
+  function renderPresetSelect() {
+    presetSelect.innerHTML = '';
+
+    const builtinGroup = document.createElement('optgroup');
+    builtinGroup.label = 'Built-in Presets';
+    Object.entries(BUILTIN_PRESETS).forEach(([id, p]) => {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = p.name;
+      builtinGroup.appendChild(opt);
+    });
+    presetSelect.appendChild(builtinGroup);
+
+    const customEntries = Object.entries(customPresets);
+    if (customEntries.length > 0) {
+      const customGroup = document.createElement('optgroup');
+      customGroup.label = 'Your Saved Presets';
+      customEntries.forEach(([id, p]) => {
+        const opt = document.createElement('option');
+        opt.value = id;
+        opt.textContent = p.name;
+        customGroup.appendChild(opt);
+      });
+      presetSelect.appendChild(customGroup);
+    }
+
+    if (activePresetId && presetSelect.querySelector(`option[value="${CSS.escape(activePresetId)}"]`)) {
+      presetSelect.value = activePresetId;
+    }
+    deletePresetBtn.hidden = !activePresetId.startsWith('custom:');
+  }
+
+  function loadInitialState() {
+    loadCustomPresets();
+
+    // Check URL hash for shared preset (#preset=WE1_...)
+    if (location.hash && location.hash.startsWith('#preset=')) {
+      try {
+        state = decodePresetInput(location.hash);
+        saveState();
+        history.replaceState(null, '', location.pathname + location.search);
+        setTimeout(() => showToast('Loaded shared preset!'), 250);
+        return;
+      } catch {
+        // Fall through to localStorage
+      }
+    }
+
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        state = {
-          ...structuredClone(DEFAULT_STATE),
-          ...parsed,
-          headings: { ...DEFAULT_STATE.headings, ...(parsed.headings || {}) },
-        };
+        state = mergeWithDefaults(JSON.parse(raw));
       }
     } catch {}
   }
@@ -89,7 +249,6 @@
     });
   }
 
-  // Build ranked list DOM (both card + sidebar)
   function buildRankedLists() {
     const build = (key, cardListId, inputsId) => {
       const ol = $(cardListId);
@@ -98,7 +257,6 @@
       wrap.innerHTML = '';
 
       state[key].forEach((val, idx) => {
-        // Card list item
         const li = document.createElement('li');
         const rank = document.createElement('span');
         rank.className = 'rank';
@@ -109,11 +267,8 @@
         text.contentEditable = 'true';
         text.spellcheck = false;
         text.textContent = val;
-        text.dataset.key = key;
-        text.dataset.idx = String(idx);
         preventEnter(text);
 
-        // Sidebar input
         const row = document.createElement('div');
         row.className = 'ranked-input';
         const num = document.createElement('span');
@@ -121,10 +276,7 @@
         const input = document.createElement('input');
         input.type = 'text';
         input.value = val;
-        input.dataset.key = key;
-        input.dataset.idx = String(idx);
 
-        // Two-way sync
         text.addEventListener('input', () => {
           state[key][idx] = text.textContent;
           input.value = text.textContent;
@@ -168,7 +320,6 @@
     const isSquare = state.format === 'square';
     card.classList.toggle('square', isSquare);
     plate.src = isSquare ? 'assets/plate_square.png' : 'assets/plate_story.png';
-    compareOverlay.src = isSquare ? 'source/card_square.jpg' : 'source/card_story.jpg';
 
     $('fmt-story').classList.toggle('active', !isSquare);
     $('fmt-square').classList.toggle('active', isSquare);
@@ -177,10 +328,15 @@
       ? 'Download PNG (1080×1080)'
       : 'Download PNG (1080×1920)';
 
-    // Colours & swirl filters
+    // Typography & Colours
+    const textSize = Number(state.textSize) || 100;
+    document.documentElement.style.setProperty('--text-scale', String(textSize / 100));
     document.documentElement.style.setProperty('--card-text', state.textColor);
     document.documentElement.style.setProperty('--swirl-hue', `${state.hueShift}deg`);
     document.documentElement.style.setProperty('--swirl-sat', `${state.saturation}%`);
+
+    $('in-textsize').value = textSize;
+    $('val-textsize').textContent = `${textSize}%`;
 
     $('in-color').value = state.textColor;
     $('val-color').textContent = state.textColor.toUpperCase();
@@ -197,9 +353,8 @@
     if (coverImg.getAttribute('src') !== state.coverSrc) {
       coverImg.src = state.coverSrc;
     }
-    const z = state.coverZoom / 100;
     coverImg.style.objectPosition = `${state.coverPosX}% ${state.coverPosY}%`;
-    coverImg.style.transform = `scale(${z})`;
+    coverImg.style.transform = `scale(${state.coverZoom / 100})`;
     $('in-zoom').value = state.coverZoom;
     $('val-zoom').textContent = `${state.coverZoom}%`;
     $('in-posx').value = state.coverPosX;
@@ -221,17 +376,114 @@
     $('in-footer').value = state.footerUrl;
 
     buildRankedLists();
+    renderPresetSelect();
     fitStage();
   }
 
+  async function copyText(text, okMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(okMsg);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(okMsg);
+    }
+  }
+
   function wireEvents() {
-    // Format buttons
+    // Format toggle
     [$('fmt-story'), $('fmt-square')].forEach((btn) => {
       btn.addEventListener('click', () => {
         state.format = btn.dataset.format;
         saveState();
         applyStateToUI();
       });
+    });
+
+    // Presets dropdown
+    presetSelect.addEventListener('change', () => {
+      const id = presetSelect.value;
+      activePresetId = id;
+      const preset = BUILTIN_PRESETS[id] || customPresets[id];
+      if (preset) {
+        state = mergeWithDefaults(preset.data);
+        saveState();
+        applyStateToUI();
+        showToast(`Loaded "${preset.name}"`);
+      }
+    });
+
+    // Save custom preset
+    $('btn-save-preset').addEventListener('click', () => {
+      const nameInput = $('in-preset-name');
+      const name = nameInput.value.trim();
+      if (!name) {
+        nameInput.focus();
+        showToast('Enter a preset name first');
+        return;
+      }
+      const id = `custom:${Date.now()}`;
+      const dataToSave = structuredClone(state);
+      // Avoid blowing up localStorage quota with huge raw base64 covers
+      if (typeof dataToSave.coverSrc === 'string' && dataToSave.coverSrc.length > 300000) {
+        dataToSave.coverSrc = DEFAULT_STATE.coverSrc;
+      }
+      customPresets[id] = { name, data: dataToSave };
+      activePresetId = id;
+      saveCustomPresets();
+      nameInput.value = '';
+      renderPresetSelect();
+      showToast(`Saved preset "${name}"`);
+    });
+
+    // Delete custom preset
+    deletePresetBtn.addEventListener('click', () => {
+      if (!activePresetId.startsWith('custom:')) return;
+      const name = customPresets[activePresetId]?.name || 'preset';
+      delete customPresets[activePresetId];
+      activePresetId = 'builtin:original';
+      saveCustomPresets();
+      renderPresetSelect();
+      showToast(`Deleted "${name}"`);
+    });
+
+    // Copy shareable URL
+    $('btn-copy-link').addEventListener('click', () => {
+      const code = encodePresetCode(state);
+      const url = `${location.origin}${location.pathname}#preset=${code}`;
+      copyText(url, 'Share link copied to clipboard!');
+    });
+
+    // Copy preset code
+    $('btn-copy-code').addEventListener('click', () => {
+      const code = encodePresetCode(state);
+      copyText(code, 'Preset code copied!');
+    });
+
+    // Paste preset modal
+    $('btn-import-code').addEventListener('click', () => {
+      $('in-preset-code').value = '';
+      presetModal.showModal();
+      $('in-preset-code').focus();
+    });
+    const closeModal = () => presetModal.close();
+    $('btn-close-modal').addEventListener('click', closeModal);
+    $('btn-cancel-modal').addEventListener('click', closeModal);
+    $('btn-apply-code').addEventListener('click', () => {
+      try {
+        state = decodePresetInput($('in-preset-code').value);
+        saveState();
+        applyStateToUI();
+        presetModal.close();
+        showToast('Preset imported!');
+      } catch {
+        showToast('Invalid preset code, link, or JSON');
+      }
     });
 
     // Inline headings
@@ -333,6 +585,14 @@
       saveState();
     });
 
+    // Text size slider
+    $('in-textsize').addEventListener('input', (e) => {
+      state.textSize = Number(e.target.value);
+      $('val-textsize').textContent = `${state.textSize}%`;
+      document.documentElement.style.setProperty('--text-scale', String(state.textSize / 100));
+      saveState();
+    });
+
     // Colours
     const setTextColor = (hex) => {
       state.textColor = hex;
@@ -363,18 +623,6 @@
       saveState();
     });
 
-    // Compare overlay
-    const updateCompare = () => {
-      const on = $('chk-compare').checked;
-      const op = Number($('in-compare-opacity').value) / 100;
-      compareOverlay.style.opacity = on ? String(op) : '0';
-    };
-    $('chk-compare').addEventListener('change', updateCompare);
-    $('in-compare-opacity').addEventListener('input', () => {
-      if (!$('chk-compare').checked) $('chk-compare').checked = true;
-      updateCompare();
-    });
-
     // Export PNG
     $('btn-export').addEventListener('click', async () => {
       const btn = $('btn-export');
@@ -395,7 +643,7 @@
           cacheBust: false,
         });
         const a = document.createElement('a');
-        a.download = `spotify-wrapped-2026-${state.format}.png`;
+        a.download = `wrappededitor-${state.format}.png`;
         a.href = dataUrl;
         a.click();
         showToast(`Exported ${isSquare ? '1080×1080' : '1080×1920'} PNG`);
@@ -409,16 +657,16 @@
       }
     });
 
-    // JSON Export / Import / Reset
+    // JSON File Export / Import / Reset
     $('btn-save-json').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'wrapped-2026-data.json';
+      a.download = 'wrappededitor-preset.json';
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Saved JSON');
+      showToast('Exported preset file');
     });
 
     $('btn-load-json').addEventListener('click', () => $('json-file').click());
@@ -428,17 +676,12 @@
       const reader = new FileReader();
       reader.onload = (ev) => {
         try {
-          const parsed = JSON.parse(ev.target.result);
-          state = {
-            ...structuredClone(DEFAULT_STATE),
-            ...parsed,
-            headings: { ...DEFAULT_STATE.headings, ...(parsed.headings || {}) },
-          };
+          state = decodePresetInput(ev.target.result);
           saveState();
           applyStateToUI();
-          showToast('Loaded JSON');
+          showToast('Imported preset file');
         } catch {
-          showToast('Invalid JSON file');
+          showToast('Invalid preset JSON file');
         }
       };
       reader.readAsText(file);
@@ -446,15 +689,16 @@
 
     $('btn-reset-all').addEventListener('click', () => {
       state = structuredClone(DEFAULT_STATE);
+      activePresetId = 'builtin:original';
       localStorage.removeItem(STORAGE_KEY);
       applyStateToUI();
-      showToast('Reset to original Wrapped');
+      showToast('Reset to default');
     });
 
     window.addEventListener('resize', fitStage);
   }
 
-  loadState();
+  loadInitialState();
   applyStateToUI();
   wireEvents();
 })();
